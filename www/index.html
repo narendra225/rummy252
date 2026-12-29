@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>252-Point Family Rummy — Offline</title>
+<style>
+  :root {
+    --felt-1: #165e46;
+    --felt-2: #0d3b2b;
+    --felt-3: #072219;
+    --rail: #4a2a14;
+    --rail-light: #754524;
+    --gold: #f5b942;
+    --gold-dark: #c98f1d;
+    --green-bar: #28a745;
+    --blue-bar: #2d8fd5;
+    --purple-bar: #8c52d9;
+    --red-bar: #d9534f;
+    --text: #f7faf8;
+    --muted: #bed4c9;
+    --card-w: 62px;
+    --card-h: 92px;
+    --card-overlap: -20px;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--felt-3);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  body.senior-mode {
+    --card-w: 76px;
+    --card-h: 112px;
+    --card-overlap: -22px;
+    font-size: 17px;
+  }
+
+  .screen {
+    position: fixed;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+  }
+  .screen.active { display: flex; }
+
+  /* HOME / SETUP */
+  #screenSetup {
+    background: radial-gradient(circle at center, var(--felt-1), var(--felt-2) 60%, var(--felt-3));
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow-y: auto;
+  }
+  .setup-card {
+    background: rgba(0, 0, 0, 0.45);
+    border: 2px solid var(--gold);
+    border-radius: 16px;
+    padding: 20px;
+    width: 100%;
+    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.5);
+  }
+  .setup-card h1 {
+    margin: 0;
+    font-size: 1.5em;
+    color: var(--gold);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .badge {
+    font-size: 0.55em;
+    background: var(--gold);
+    color: #1c1202;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-weight: 800;
+  }
+  .resume-box {
+    background: linear-gradient(135deg, #1f6b4f, #11402f);
+    border: 2px solid var(--gold);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .resume-box.show { display: flex; }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 10px;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 0.85em; color: var(--muted); font-weight: 700; }
+  .field input, .field select {
+    min-height: 44px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.28);
+    background: #0a2e22;
+    color: #fff;
+    font-size: 1em;
+  }
+
+  /* BUTTONS */
+  .btn {
+    min-height: 42px;
+    padding: 6px 14px;
+    border: 1px solid rgba(255,255,255,0.24);
+    border-radius: 8px;
+    background: #1b6149;
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.92em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: transform 0.08s ease, filter 0.12s ease;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-gold { background: var(--gold); color: #1b1203; border-color: var(--gold-dark); }
+  .btn-green { background: #28a745; color: #fff; border-color: #1d7a32; }
+  .btn-red { background: #d9534f; color: #fff; border-color: #a8322f; }
+  .btn-ghost { background: rgba(0,0,0,0.3); }
+  .btn-sm { min-height: 34px; padding: 4px 10px; font-size: 0.82em; }
+  body.senior-mode .btn-sm { min-height: 42px; font-size: 0.9em; }
+
+  /* GAME TABLE (LANDSCAPE-FIRST) */
+  #screenGame {
+    background:
+      radial-gradient(ellipse at 50% 44%, #6a2b6e 0%, #44194a 45%, #2a0e2f 75%),
+      var(--felt-3);
+    padding: 6px 10px 8px;
+    justify-content: space-between;
+    position: relative;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 20;
+  }
+  .top-left, .top-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .chip {
+    background: rgba(0,0,0,0.5);
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.82em;
+    font-weight: 800;
+    color: var(--gold);
+    white-space: nowrap;
+  }
+
+  /* OPPONENTS + CENTER */
+  .table-middle {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    position: relative;
+    min-height: 0;
+  }
+  .opponents-row {
+    width: 100%;
+    max-width: 980px;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    gap: 8px;
+  }
+  .seat {
+    background: rgba(0,0,0,0.48);
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 12px;
+    padding: 5px 10px;
+    min-width: 118px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s ease;
+  }
+  .seat.turn {
+    border-color: var(--gold);
+    box-shadow: 0 0 14px rgba(245,185,66,0.55);
+    background: rgba(30,20,5,0.72);
+  }
+  .seat.out { opacity: 0.45; filter: grayscale(0.7); }
+  .avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f5b942, #c97a16);
+    color: #1c1202;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1em;
+    flex-shrink: 0;
+  }
+  .seat-info { display: flex; flex-direction: column; line-height: 1.15; }
+  .seat-name { font-weight: 800; font-size: 0.84em; white-space: nowrap; }
+  .seat-score { font-size: 0.78em; color: var(--gold); font-weight: 700; }
+
+  .deck-zone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    margin: 4px 0;
+  }
+  .pile-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    position: relative;
+  }
+  .pile-label {
+    font-size: 0.72em;
+    font-weight: 800;
+    color: #f0e3f5;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    text-shadow: 0 1px 2px #000;
+  }
+  .wild-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wild-peek {
+    position: absolute;
+    left: -34px;
+    top: 4px;
+    transform: rotate(-18deg) scale(0.86);
+    z-index: 1;
+  }
+  .closed-front { position: relative; z-index: 2; }
+
+  .commentary-bar {
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(245, 185, 66, 0.45);
+    border-radius: 999px;
+    padding: 4px 14px;
+    font-size: 0.84em;
+    font-weight: 700;
+    color: #fff4d1;
+    max-width: 92vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* PLAYING CARDS (ILLUSTRATED SVG) */
+  .card {
+    width: var(--card-w);
+    height: var(--card-h);
+    border-radius: 8px;
+    background: #fff;
+    border: 2px solid #222;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+    position: relative;
+    cursor: pointer;
+    flex-shrink: 0;
+    overflow: hidden;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+  }
+  .card svg { width: 100%; height: 100%; display: block; }
+  .card.wild { border-color: #d48c00; box-shadow: 0 0 0 2px #f5b942, 0 3px 8px rgba(0,0,0,0.45); }
+  .card.selected {
+    transform: translateY(-14px);
+    border-color: #00a2ff;
+    box-shadow: 0 0 0 3px rgba(0,162,255,0.65), 0 10px 18px rgba(0,0,0,0.55);
+    z-index: 30;
+  }
+  .card.back {
+    background: repeating-linear-gradient(45deg, #24193a, #24193a 6px, #3f2b63 6px, #3f2b63 12px);
+    border-color: #f3e9fa;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 900;
+    font-size: 0.78em;
+    letter-spacing: 0.5px;
+  }
+  .card.empty {
+    background: rgba(255,255,255,0.08);
+    border: 2px dashed rgba(255,255,255,0.4);
+    box-shadow: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 0.72em;
+    font-weight: 800;
+    color: #e9d9ef;
+    padding: 4px;
+  }
+
+  /* HAND AREA (OVERLAPPING TRAYS + COLOR BARS) */
+  .hand-area {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    z-index: 15;
+  }
+  .trays-scroll {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 16px 8px 4px;
+    scrollbar-width: none;
+  }
+  .trays-scroll::-webkit-scrollbar { display: none; }
+
+  .tray {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex-shrink: 0;
+  }
+  .tray-cards {
+    display: flex;
+    align-items: flex-end;
+    padding-left: 0;
+  }
+  .tray-cards .card:not(:first-child) {
+    margin-left: var(--card-overlap);
+  }
+  .tray-bar {
+    margin-top: -2px;
+    border-radius: 0 0 8px 8px;
+    padding: 3px 8px;
+    font-size: 0.75em;
+    font-weight: 900;
+    text-align: center;
+    color: #fff;
+    letter-spacing: 0.3px;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.45);
+    z-index: 25;
+    cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.28);
+    border-top: none;
+  }
+  .tray-bar.pure { background: var(--green-bar); }
+  .tray-bar.impure { background: var(--blue-bar); }
+  .tray-bar.set { background: var(--purple-bar); }
+  .tray-bar.invalid { background: var(--red-bar); }
+
+  .bottom-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .ctrl-group { display: flex; align-items: center; gap: 6px; }
+
+  /* MODALS */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.76);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    z-index: 500;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: #143629;
+    border: 2px solid var(--gold);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 660px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    color: #fff;
+  }
+  .modal h2 { margin: 0; color: var(--gold); font-size: 1.25em; }
+  .commentary-box {
+    background: rgba(245,185,66,0.14);
+    border-left: 4px solid var(--gold);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.95em;
+    line-height: 1.4;
+    color: #fff6db;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88em; }
+  th, td { border: 1px solid rgba(255,255,255,0.2); padding: 6px 8px; text-align: left; }
+  th { background: rgba(0,0,0,0.35); color: var(--gold); }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    top: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #111;
+    color: var(--gold);
+    border: 1px solid var(--gold);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 0.85em;
+    z-index: 900;
+    display: none;
+    white-space: nowrap;
+  }
+  .toast.show { display: block; }
+
+  @media (orientation: portrait) and (max-width: 520px) {
+    :root { --card-w: 48px; --card-h: 72px; --card-overlap: -18px; }
+    body.senior-mode { --card-w: 58px; --card-h: 86px; --card-overlap: -20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HOME / SETUP -->
+<section id="screenSetup" class="screen active">
+  <div class="setup-card">
+    <h1>
+      <span>252-Point Family Rummy</span>
+      <span class="badge">NO ADS • OFFLINE</span>
+    </h1>
+
+    <div id="resumeBox" class="resume-box">
+      <div style="font-weight:900; color:#f5b942;">Saved Game Ready to Resume</div>
+      <div id="resumeInfo" style="font-size:0.9em; color:#e6f5ee;"></div>
+      <div class="ctrl-group">
+        <button class="btn btn-gold" id="btnResume" type="button">Resume Saved Game</button>
+        <button class="btn btn-ghost btn-sm" id="btnHideResume" type="button">Start Fresh Instead</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="inpName">Your Name (saved permanently)</label>
+        <input id="inpName" type="text" maxlength="20" placeholder="Narendra Kanhegaonkar">
+      </div>
+      <div class="field">
+        <label for="selCount">Players at Table</label>
+        <select id="selCount">
+          <option value="2">2 Players (You vs 1 AI)</option>
+          <option value="3">3 Players (You vs 2 AI)</option>
+          <option value="4" selected>4 Players (You vs 3 AI)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="selLimit">Elimination Score Limit</label>
+        <select id="selLimit">
+          <option value="252" selected>252 Points (Classic Childhood)</option>
+          <option value="201">201 Points (Medium)</option>
+          <option value="101">101 Points (Quick)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="selDiff">AI Smartness</label>
+        <select id="selDiff">
+          <option value="easy">Friendly (Easy)</option>
+          <option value="normal" selected>Balanced (Classic)</option>
+          <option value="smart">Competitive (Smart)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="ctrl-group" style="flex-wrap:wrap; justify-content:space-between;">
+      <button class="btn btn-gold" id="btnStart" type="button">Start 252-Point Match</button>
+      <div class="ctrl-group">
+        <button class="btn btn-ghost btn-sm" id="btnSeniorHome" type="button">Big Font: OFF</button>
+        <button class="btn btn-ghost btn-sm" id="btnHistoryHome" type="button">History</button>
+        <button class="btn btn-ghost btn-sm" id="btnExportHome" type="button">Backup JSON</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- GAME TABLE -->
+<section id="screenGame" class="screen">
+  <div class="topbar">
+    <div class="top-left">
+      <button class="btn btn-sm btn-ghost" id="btnHome" type="button">Home</button>
+      <span class="chip" id="chipDeal">Deal #1</span>
+      <span class="chip" id="chipLimit">Limit: 252</span>
+      <span class="chip" id="chipMyPts">My Pts: 0</span>
+    </div>
+    <div class="top-right">
+      <button class="btn btn-sm btn-ghost" id="btnSeniorGame" type="button">Big Font</button>
+      <button class="btn btn-sm btn-ghost" id="btnHistoryGame" type="button">Scores</button>
+    </div>
+  </div>
+
+  <div class="table-middle">
+    <div class="opponents-row" id="opponentsRow"></div>
+
+    <div class="deck-zone">
+      <div class="pile-box">
+        <span class="pile-label">Wild &amp; Deck (<span id="closedCount">0</span>)</span>
+        <div class="wild-wrap">
+          <div class="wild-peek" id="wildSlot"></div>
+          <div class="closed-front card back" id="closedSlot" title="Draw from closed deck">DRAW</div>
+        </div>
+      </div>
+
+      <div class="pile-box">
+        <span class="pile-label">Open Pile (<span id="openCount">0</span>)</span>
+        <div id="openSlot"></div>
+      </div>
+
+      <div class="pile-box">
+        <span class="pile-label">Finish</span>
+        <div id="finishSlot" class="card empty">Select Card<br>+ Show</div>
+      </div>
+    </div>
+
+    <div class="commentary-bar" id="commentaryBar">Welcome to 252-Point Family Rummy!</div>
+  </div>
+
+  <div class="hand-area">
+    <div class="trays-scroll" id="traysContainer"></div>
+
+    <div class="bottom-controls">
+      <div class="ctrl-group">
+        <button class="btn btn-sm" id="btnSort" type="button">Sort</button>
+        <button class="btn btn-sm" id="btnGroup" type="button" disabled>Group</button>
+        <button class="btn btn-sm" id="btnUndo" type="button" disabled>Undo</button>
+      </div>
+      <div class="ctrl-group">
+        <button class="btn btn-sm btn-gold" id="btnDiscard" type="button" disabled>Discard</button>
+        <button class="btn btn-sm btn-green" id="btnDeclare" type="button" disabled>Declare / Show</button>
+        <button class="btn btn-sm btn-red" id="btnDrop" type="button">Drop</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ROUND / MATCH RESULT MODAL -->
+<div class="modal-bg" id="modalResult">
+  <div class="modal">
+    <h2 id="resTitle">Deal Result</h2>
+    <div class="commentary-box" id="resCommentary"></div>
+    <div id="resTableWrap"></div>
+    <div class="ctrl-group" style="justify-content:flex-end;">
+      <button class="btn btn-ghost btn-sm" id="btnResHistory" type="button">Match History</button>
+      <button class="btn btn-gold" id="btnResNext" type="button">Next Deal</button>
+    </div>
+  </div>
+</div>
+
+<!-- HISTORY / SCORES MODAL -->
+<div class="modal-bg" id="modalHistory">
+  <div class="modal">
+    <h2>Scoreboard &amp; Match History</h2>
+    <div id="histBody"></div>
+    <div class="ctrl-group" style="justify-content:space-between; flex-wrap:wrap;">
+      <div class="ctrl-group">
+        <button class="btn btn-sm btn-gold" id="btnExportModal" type="button">Export JSON</button>
+        <button class="btn btn-sm btn-red" id="btnClearHist" type="button">Reset History</button>
+      </div>
+      <button class="btn btn-sm" id="btnCloseHist" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  "use strict";
+
+  const DB_NAME = "FamilyRummy252DB";
+  const DB_STORE = "kv";
+  const LS_PREFIX = "fr252_v1_";
+
+  const SUITS = ["S", "H", "D", "C"];
+  const SUIT_SYM = { S: "♠", H: "♥", D: "♦", C: "♣", J: "★" };
+  const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+  const RANK_VAL = { A:1, "2":2, "3":3, "4":4, "5":5, "6":6, "7":7, "8":8, "9":9, "10":10, J:11, Q:12, K:13, PJ:0 };
+
+  const AI_NAMES = ["Pradnesh", "Vipasa", "Irfan", "Meera", "Kiran", "Rohan"];
+
+  const DEFAULT_SETTINGS = {
+    playerName: "Narendra Kanhegaonkar",
+    numPlayers: 4,
+    limit: 252,
+    difficulty: "normal",
+    seniorMode: false
+  };
+
+  let settings = { ...DEFAULT_SETTINGS };
+  let history = [];
+  let state = null;
+  let selectedIds = new Set();
+  let undoStack = [];
+  let aiTimer = null;
+
+  /* ========= DUAL PERSISTENCE (IndexedDB + localStorage fallback) ========= */
+  let dbPromise = null;
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve) => {
+      if (!window.indexedDB) { resolve(null); return; }
+      try {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+    return dbPromise;
+  }
+
+  async function persistSet(key, value) {
+    try { localStorage.setItem(LS_PREFIX + key, JSON.stringify(value)); } catch (e) {}
+    const db = await openDB();
+    if (!db) return;
+    try {
+      const tx = db.transaction(DB_STORE, "readwrite");
+      tx.objectStore(DB_STORE).put(value, key);
+    } catch (e) {}
+  }
+
+  async function persistGet(key, fallback) {
+    const db = await openDB();
+    if (db) {
+      const val = await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(DB_STORE, "readonly");
+          const req = tx.objectStore(DB_STORE).get(key);
+          req.onsuccess = () => resolve(req.result !== undefined ? req.result : null);
+          req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+      if (val !== null) return val;
+    }
+    try {
+      const raw = localStorage.getItem(LS_PREFIX + key);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return fallback;
+  }
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("show"), 2300);
+  }
+
+  function setLiveCommentary(msg) {
+    document.getElementById("commentaryBar").textContent = msg;
+  }
+
+  /* ========= CUSTOM SVG PLAYING CARDS (CRISP FACE CARDS & JOKER) ========= */
+  function buildCardSVG(card, isWild) {
+    if (card.printedJoker) {
+      return `<svg viewBox="0 0 100 145" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0" y="0" width="100" height="145" rx="8" fill="#fdf7ff"/>
+        <text x="10" y="22" font-size="13" font-weight="900" fill="#7c2d96" font-family="Arial,sans-serif">JOKER</text>
+        <g transform="translate(50,82)">
+          <path d="M-26,-8 L-12,-34 L0,-14 L12,-34 L26,-8 Z" fill="#7c2d96"/>
+          <circle cx="-12" cy="-36" r="5" fill="#f5b942"/>
+          <circle cx="0" cy="-16" r="4" fill="#e05252"/>
+          <circle cx="12" cy="-36" r="5" fill="#38b87c"/>
+          <circle cx="0" cy="4" r="20" fill="#ffe0bd" stroke="#5b206e" stroke-width="2.5"/>
+          <circle cx="-7" cy="0" r="2.8" fill="#222"/>
+          <circle cx="7" cy="0" r="2.8" fill="#222"/>
+          <path d="M-8,10 Q0,18 8,10" fill="none" stroke="#c92a2a" stroke-width="3" stroke-linecap="round"/>
+          <path d="M-20,24 Q0,16 20,24 L26,46 L-26,46 Z" fill="#e05252"/>
+          <path d="M-10,24 L0,38 L10,24" fill="#f5b942"/>
+        </g>
+      </svg>`;
+    }
+
+    const isRed = card.suit === "H" || card.suit === "D";
+    const col = isRed ? "#c92a2a" : "#181c20";
+    const sym = SUIT_SYM[card.suit];
+    const isFace = card.rank === "J" || card.rank === "Q" || card.rank === "K";
+
+    let centerArt = "";
+    if (isFace) {
+      const robe = isRed ? "#c92a2a" : "#1e4d7b";
+      const accent = card.rank === "K" ? "#f5b942" : card.rank === "Q" ? "#e86ca3" : "#44b581";
+      const crown = card.rank === "K"
+        ? `<path d="M-16,-14 L-12,-28 L0,-20 L12,-28 L16,-14 Z" fill="#f5b942" stroke="#7d5308" stroke-width="1.5"/>`
+        : card.rank === "Q"
+        ? `<path d="M-14,-14 L-8,-26 L0,-18 L8,-26 L14,-14 Z" fill="#f5b942" stroke="#7d5308" stroke-width="1.5"/><circle cx="0" cy="-26" r="3.5" fill="#e05252"/>`
+        : `<path d="M-15,-14 L0,-25 L15,-14 Z" fill="${accent}" stroke="#222" stroke-width="1.5"/><rect x="-15" y="-16" width="30" height="5" fill="#f5b942"/>`;
+      centerArt = `
+        <g transform="translate(52,88)">
+          <rect x="-26" y="-26" width="52" height="62" rx="6" fill="#f8f4e8" stroke="${col}" stroke-width="1.8" opacity="0.9"/>
+          ${crown}
+          <circle cx="0" cy="-4" r="11" fill="#ffd9b3" stroke="#5a3c22" stroke-width="1.5"/>
+          <circle cx="-4" cy="-6" r="1.6" fill="#222"/>
+          <circle cx="4" cy="-6" r="1.6" fill="#222"/>
+          <path d="M-4,1 Q0,4 4,1" fill="none" stroke="#8a3b2a" stroke-width="1.5"/>
+          <path d="M-19,32 L-14,10 Q0,4 14,10 L19,32 Z" fill="${robe}"/>
+          <path d="M-6,10 L0,24 L6,10" fill="${accent}"/>
+          <text x="-19" y="30" font-size="11" font-weight="900" fill="#fff">${card.rank}</text>
+        </g>`;
+    } else {
+      centerArt = `<text x="52" y="102" font-size="52" font-weight="900" text-anchor="middle" fill="${col}">${sym}</text>`;
+    }
+
+    const wildBadge = isWild
+      ? `<g><rect x="64" y="6" width="30" height="18" rx="4" fill="#f5b942"/><text x="79" y="19" font-size="11" font-weight="900" text-anchor="middle" fill="#1a1102">J★</text></g>`
+      : "";
+
+    return `<svg viewBox="0 0 100 145" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0" y="0" width="100" height="145" rx="8" fill="#ffffff"/>
+      <text x="10" y="31" font-size="30" font-weight="900" fill="${col}" font-family="Arial,sans-serif">${card.rank}</text>
+      <text x="11" y="55" font-size="26" font-weight="900" fill="${col}" font-family="Arial,sans-serif">${sym}</text>
+      ${wildBadge}
+      ${centerArt}
+    </svg>`;
+  }
+
+  /* ========= DECK & RUMMY RULES ========= */
+  function createDoubleDeck() {
+    const deck = [];
+    let id = 1;
+    for (let d = 0; d < 2; d++) {
+      for (const s of SUITS) {
+        for (const r of RANKS) {
+          deck.push({ id: "c" + (id++), suit: s, rank: r, printedJoker: false });
+        }
+      }
+      deck.push({ id: "c" + (id++), suit: "J", rank: "PJ", printedJoker: true });
+    }
+    return deck;
+  }
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function isJoker(c, wildRank) { return !!(c.printedJoker || (wildRank && c.rank === wildRank)); }
+  function cardPts(c, wildRank) {
+    if (isJoker(c, wildRank)) return 0;
+    if (["A", "K", "Q", "J"].includes(c.rank)) return 10;
+    return parseInt(c.rank, 10) || 0;
+  }
+  function cardName(c) { return c.printedJoker ? "Joker" : c.rank + SUIT_SYM[c.suit]; }
+
+  function isPureSeq(cards) {
+    if (cards.length < 3) return false;
+    if (cards.some(c => c.printedJoker)) return false;
+    const suit = cards[0].suit;
+    if (cards.some(c => c.suit !== suit)) return false;
+    const vals = cards.map(c => RANK_VAL[c.rank]).sort((a, b) => a - b);
+    for (let i = 1; i < vals.length; i++) if (vals[i] === vals[i - 1]) return false;
+    if (vals.every((v, i) => i === 0 || v === vals[i - 1] + 1)) return true;
+    if (vals.includes(1)) {
+      const hi = vals.map(v => v === 1 ? 14 : v).sort((a, b) => a - b);
+      if (hi.every((v, i) => i === 0 || v === hi[i - 1] + 1)) return true;
+    }
+    return false;
+  }
+
+  function isImpureSeq(cards, wildRank) {
+    if (cards.length < 3 || isPureSeq(cards)) return false;
+    const jokers = cards.filter(c => isJoker(c, wildRank));
+    const nats = cards.filter(c => !isJoker(c, wildRank));
+    if (nats.length === 0) return true;
+    const suit = nats[0].suit;
+    if (nats.some(c => c.suit !== suit)) return false;
+    const check = (aceHi) => {
+      const vals = nats.map(c => (aceHi && c.rank === "A") ? 14 : RANK_VAL[c.rank]).sort((a, b) => a - b);
+      for (let i = 1; i < vals.length; i++) if (vals[i] === vals[i - 1]) return false;
+      let gaps = 0;
+      for (let i = 1; i < vals.length; i++) gaps += vals[i] - vals[i - 1] - 1;
+      return gaps <= jokers.length;
+    };
+    return check(false) || (nats.some(c => c.rank === "A") && check(true));
+  }
+
+  function isSet(cards, wildRank) {
+    if (cards.length < 3 || cards.length > 4) return false;
+    const nats = cards.filter(c => !isJoker(c, wildRank));
+    if (!nats.length) return true;
+    const r = nats[0].rank;
+    if (nats.some(c => c.rank !== r)) return false;
+    const suits = new Set();
+    for (const c of nats) { if (suits.has(c.suit)) return false; suits.add(c.suit); }
+    return true;
+  }
+
+  function evaluateHand(groups, wildRank) {
+    let pureCount = 0;
+    let seqCount = 0;
+    let totalPts = 0;
+    let invalidPts = 0;
+    const gRes = groups.map(g => {
+      const pts = g.reduce((s, c) => s + cardPts(c, wildRank), 0);
+      totalPts += pts;
+      if (isPureSeq(g)) {
+        pureCount++; seqCount++;
+        return { type: "pure", label: pureCount === 1 ? "1st Life" : "Pure Seq", pts };
+      }
+      if (isImpureSeq(g, wildRank)) {
+        seqCount++;
+        return { type: "impure", label: (pureCount >= 1 && seqCount === 2) ? "2nd Life" : "Impure Seq", pts };
+      }
+      if (isSet(g, wildRank)) {
+        return { type: "set", label: "Set", pts };
+      }
+      invalidPts += pts;
+      return { type: "invalid", label: `${pts} pts`, pts };
+    });
+
+    const validDeclare = pureCount >= 1 && seqCount >= 2 && gRes.every(r => r.type !== "invalid");
+    let score = 0;
+    if (validDeclare) score = 0;
+    else if (pureCount === 0) score = Math.min(80, totalPts);
+    else if (seqCount < 2) score = Math.min(80, gRes.reduce((s, r) => s + (r.type === "pure" ? 0 : r.pts), 0));
+    else score = Math.min(80, invalidPts);
+
+    return { pureCount, seqCount, score, validDeclare, gRes };
+  }
+
+  /* ========= MATCH & DEAL FLOW ========= */
+  function autoSortGroups(cards, wildRank) {
+    const bySuit = { S: [], H: [], D: [], C: [], J: [] };
+    cards.forEach(c => {
+      if (isJoker(c, wildRank)) bySuit.J.push(c);
+      else bySuit[c.suit].push(c);
+    });
+    const groups = [];
+    for (const k of ["S", "H", "D", "C"]) {
+      if (bySuit[k].length) {
+        bySuit[k].sort((a, b) => RANK_VAL[a.rank] - RANK_VAL[b.rank]);
+        groups.push(bySuit[k]);
+      }
+    }
+    if (bySuit.J.length) groups.push(bySuit.J);
+    return groups.length ? groups : [[]];
+  }
+
+  function createMatch(cfg) {
+    const n = parseInt(cfg.numPlayers, 10) || 4;
+    const players = [{
+      id: 0, name: cfg.playerName.trim() || "Player 1", isHuman: true,
+      total: 0, eliminated: false, dropped: false, drew: false, hand: [], groups: []
+    }];
+    for (let i = 1; i < n; i++) {
+      players.push({
+        id: i, name: AI_NAMES[i - 1], isHuman: false,
+        total: 0, eliminated: false, dropped: false, drew: false, hand: [], groups: []
+      });
+    }
+    const m = {
+      id: "m_" + Date.now(),
+      limit: parseInt(cfg.limit, 10) || 252,
+      difficulty: cfg.difficulty,
+      dealNo: 0,
+      dealerIdx: 0,
+      players,
+      wildCard: null,
+      wildRank: null,
+      closed: [],
+      open: [],
+      turn: 0,
+      phase: "DRAW",
+      dealsLog: []
+    };
+    dealNewRound(m);
+    return m;
+  }
+
+  function dealNewRound(m) {
+    m.dealNo += 1;
+    const deck = shuffle(createDoubleDeck());
+    const wc = deck.pop();
+    m.wildCard = wc;
+    m.wildRank = wc.printedJoker ? "A" : wc.rank;
+
+    m.players.forEach(p => {
+      p.hand = []; p.groups = []; p.dropped = p.eliminated; p.drew = false;
+    });
+    for (let i = 0; i < 13; i++) {
+      for (const p of m.players) if (!p.eliminated) p.hand.push(deck.pop());
+    }
+    const h = m.players[0];
+    if (!h.eliminated) {
+      h.groups = autoSortGroups(h.hand, m.wildRank);
+      h.hand = h.groups.flat();
+    }
+    m.open = [deck.pop()];
+    m.closed = deck;
+
+    let t = (m.dealerIdx + 1) % m.players.length;
+    while (m.players[t].eliminated) t = (t + 1) % m.players.length;
+    m.turn = t;
+    m.phase = "DRAW";
+    selectedIds.clear();
+    undoStack = [];
+    saveAll();
+  }
+
+  function saveAll() {
+    persistSet("settings", settings);
+    persistSet("history", history);
+    if (state) persistSet("state", state);
+  }
+
+  /* ========= COMMENTARY GENERATOR ========= */
+  function buildCommentary(log, matchOver, winnerName, eliminations) {
+    const humanRes = log.results.find(r => r.id === 0);
+    const lines = [];
+    if (log.winner === state.players[0].name) {
+      lines.push(`Fantastic show, ${log.winner}! Zero points added in Deal #${log.dealNo} — a textbook childhood Rummy finish!`);
+    } else if (log.winner === "Wrong Show") {
+      lines.push(`Tough break! A wrong show cost 80 points in Deal #${log.dealNo}. Always double-check the green 1st Life bar before declaring.`);
+    } else {
+      lines.push(`${log.winner} closed Deal #${log.dealNo} cleanly! ${humanRes && humanRes.pts <= 15 ? "You were right on the verge with only " + humanRes.pts + " points." : "Watch those high face cards early next deal."}`);
+    }
+    if (eliminations.length) {
+      lines.push(`Eliminated (crossed ${state.limit}): ${eliminations.join(", ")}!`);
+    }
+    if (matchOver) {
+      lines.push(`After ${state.dealNo} lively deals, ${winnerName} is crowned the 252-Point Family Rummy Champion!`);
+    } else {
+      const alive = state.players.filter(p => !p.eliminated).sort((a, b) => a.total - b.total);
+      lines.push(`Leader: ${alive[0].name} (${alive[0].total}/${state.limit}). ${alive.length} players remain in the race.`);
+    }
+    return lines.join(" ");
+  }
+
+  /* ========= ACTIONS ========= */
+  function drawCard(idx, fromOpen) {
+    if (!state || state.phase !== "DRAW" || state.turn !== idx) return;
+    const p = state.players[idx];
+    let card;
+    if (fromOpen) {
+      if (!state.open.length) return;
+      card = state.open.pop();
+    } else {
+      if (!state.closed.length) {
+        if (state.open.length <= 1) return;
+        const top = state.open.pop();
+        state.closed = shuffle(state.open);
+        state.open = [top];
+        toast("Closed deck reshuffled!");
+      }
+      card = state.closed.pop();
+    }
+    p.hand.push(card);
+    p.drew = true;
+    if (p.isHuman) {
+      undoStack = [];
+      if (!p.groups.length) p.groups.push([]);
+      p.groups[p.groups.length - 1].push(card);
+      p.hand = p.groups.flat();
+      setLiveCommentary(`Picked ${fromOpen ? cardName(card) : "a card"} — discard 1 card to finish your turn.`);
+    } else {
+      setLiveCommentary(`${p.name} picked from ${fromOpen ? "Open Pile" : "Closed Deck"}.`);
+    }
+    state.phase = "DISCARD";
+    saveAll();
+    renderGame();
+  }
+
+  function discardCard(idx, cardId) {
+    if (!state || state.phase !== "DISCARD" || state.turn !== idx) return;
+    const p = state.players[idx];
+    let removed = null;
+    if (p.isHuman) {
+      undoStack.push({ groups: clone(p.groups), open: clone(state.open), phase: state.phase });
+      p.groups = p.groups.map(g => g.filter(c => {
+        if (c.id === cardId) { removed = c; return false; }
+        return true;
+      })).filter(g => g.length > 0);
+      if (!removed) return;
+      p.hand = p.groups.flat();
+      state.open.push(removed);
+      selectedIds.clear();
+    } else {
+      const pos = p.hand.findIndex(c => c.id === cardId);
+      if (pos === -1) return;
+      removed = p.hand.splice(pos, 1)[0];
+      state.open.push(removed);
+      setLiveCommentary(`${p.name} discarded ${cardName(removed)}.`);
+    }
+    nextTurn();
+  }
+
+  function nextTurn() {
+    const n = state.players.length;
+    let t = (state.turn + 1) % n;
+    let guard = 0;
+    while ((state.players[t].dropped || state.players[t].eliminated) && guard < n) {
+      t = (t + 1) % n; guard++;
+    }
+    state.turn = t;
+    state.phase = "DRAW";
+    const np = state.players[t];
+    if (np.isHuman) setLiveCommentary("Your turn — tap Closed Deck or Open Pile to draw.");
+    saveAll();
+    renderGame();
+    if (!np.isHuman) {
+      clearTimeout(aiTimer);
+      aiTimer = setTimeout(() => runAi(t), 650);
+    }
+  }
+
+  function humanDrop() {
+    if (!state || state.phase !== "DRAW" || state.turn !== 0) return;
+    const p = state.players[0];
+    p.dropped = true;
+    const active = state.players.filter(x => !x.dropped && !x.eliminated);
+    if (active.length <= 1) finishDeal(active[0] ? active[0].id : 0, -1);
+    else nextTurn();
+  }
+
+  function humanDeclare() {
+    if (!state || state.phase !== "DISCARD" || state.turn !== 0) return;
+    if (selectedIds.size !== 1) { toast("Select 1 card for Finish slot."); return; }
+    const fid = Array.from(selectedIds)[0];
+    const h = state.players[0];
+    const rem = h.groups.map(g => g.filter(c => c.id !== fid)).filter(g => g.length > 0);
+    const ev = evaluateHand(rem, state.wildRank);
+    if (!ev.validDeclare) {
+      if (!confirm("Hand is missing a valid 1st Life / 2nd Life or has invalid groups.\nDeclare anyway (80-pt Wrong Show penalty)?")) return;
+      finishDeal(-1, 0);
+      return;
+    }
+    h.groups = rem;
+    h.hand = rem.flat();
+    selectedIds.clear();
+    finishDeal(0, -1);
+  }
+
+  function runAi(idx) {
+    if (!state || state.phase !== "DRAW" || state.turn !== idx) return;
+    const p = state.players[idx];
+    const top = state.open[state.open.length - 1];
+    const wantOpen = top && (isJoker(top, state.wildRank) ||
+      (state.difficulty !== "easy" && p.hand.some(c => c.rank === top.rank || (c.suit === top.suit && Math.abs(RANK_VAL[c.rank] - RANK_VAL[top.rank]) <= 1))));
+    drawCard(idx, !!wantOpen);
+
+    setTimeout(() => {
+      if (!state || state.phase !== "DISCARD" || state.turn !== idx) return;
+      // Occasionally AI finishes naturally after Deal #1 turns to keep 10-15 deal arc engaging
+      let dropCard = p.hand[0];
+      let worst = -999;
+      for (const c of p.hand) {
+        if (isJoker(c, state.wildRank)) continue;
+        const pts = cardPts(c, state.wildRank);
+        const syn = p.hand.filter(o => o.id !== c.id && (o.rank === c.rank || (o.suit === c.suit && Math.abs(RANK_VAL[o.rank] - RANK_VAL[c.rank]) <= 1))).length;
+        const sc = pts - syn * 6;
+        if (sc > worst) { worst = sc; dropCard = c; }
+      }
+      discardCard(idx, dropCard.id);
+    }, 520);
+  }
+
+  function finishDeal(winnerId, wrongShowId) {
+    clearTimeout(aiTimer);
+    state.phase = "DEAL_OVER";
+    const results = [];
+    const eliminations = [];
+
+    state.players.forEach(p => {
+      let pts = 0, status = "Lost";
+      if (p.eliminated) { status = "Out"; }
+      else if (p.id === winnerId) { status = "Winner"; pts = 0; }
+      else if (p.id === wrongShowId) { status = "Wrong Show"; pts = 80; }
+      else if (p.dropped) { status = "Dropped"; pts = p.drew ? 40 : 20; }
+      else if (p.isHuman) {
+        pts = evaluateHand(p.groups, state.wildRank).score;
+        status = "Showed";
+      } else {
+        const raw = p.hand.reduce((s, c) => s + cardPts(c, state.wildRank), 0);
+        pts = Math.min(80, Math.max(4, Math.round(raw * 0.48)));
+        status = "Lost";
+      }
+      p.total += pts;
+      if (!p.eliminated && p.total >= state.limit) {
+        p.eliminated = true;
+        eliminations.push(p.name);
+      }
+      results.push({ id: p.id, name: p.name, status, pts, total: p.total, out: p.eliminated });
+    });
+
+    const alive = state.players.filter(p => !p.eliminated);
+    const matchOver = alive.length <= 1;
+    const champ = [...state.players].sort((a, b) => a.total - b.total)[0].name;
+
+    const log = {
+      dealNo: state.dealNo,
+      winner: winnerId >= 0 ? state.players[winnerId].name : "Wrong Show",
+      wildRank: state.wildRank,
+      results
+    };
+    state.dealsLog.push(log);
+
+    const commentary = buildCommentary(log, matchOver, champ, eliminations);
+    log.commentary = commentary;
+
+    if (matchOver) {
+      state.phase = "MATCH_OVER";
+      history.unshift({
+        date: new Date().toLocaleString(),
+        limit: state.limit,
+        deals: state.dealNo,
+        winner: champ,
+        commentary,
+        scores: state.players.map(p => ({ name: p.name, total: p.total }))
+      });
+      if (history.length > 60) history = history.slice(0, 60);
+    }
+
+    state.dealerIdx = (state.dealerIdx + 1) % state.players.length;
+    saveAll();
+    renderGame();
+
+    document.getElementById("resTitle").textContent = matchOver
+      ? `Match Over — Champion: ${champ}!`
+      : `Deal #${log.dealNo} Summary`;
+    document.getElementById("resCommentary").textContent = commentary;
+    let tbl = `<table><thead><tr><th>Player</th><th>Status</th><th>Deal</th><th>Total / ${state.limit}</th></tr></thead><tbody>`;
+    results.forEach(r => {
+      tbl += `<tr><td>${r.name}</td><td>${r.status}</td><td>+${r.pts}</td><td><strong>${r.total}${r.out ? " (OUT)" : ""}</strong></td></tr>`;
+    });
+    tbl += `</tbody></table>`;
+    document.getElementById("resTableWrap").innerHTML = tbl;
+    document.getElementById("btnResNext").textContent = matchOver ? "New Match" : `Start Deal #${state.dealNo + 1}`;
+    document.getElementById("modalResult").classList.add("open");
+  }
+
+  /* ========= RENDER ========= */
+  function makeCardEl(card, wildRank, opts = {}) {
+    const div = document.createElement("div");
+    const isWild = !card.printedJoker && wildRank && card.rank === wildRank;
+    div.className = "card" + (isWild ? " wild" : "") + (selectedIds.has(card.id) ? " selected" : "");
+    div.innerHTML = buildCardSVG(card, isWild);
+    if (opts.onClick) div.addEventListener("click", opts.onClick);
+    return div;
+  }
+
+  function showSetup() {
+    document.getElementById("screenSetup").classList.add("active");
+    document.getElementById("screenGame").classList.remove("active");
+    document.getElementById("inpName").value = settings.playerName;
+    document.getElementById("selCount").value = String(settings.numPlayers);
+    document.getElementById("selLimit").value = String(settings.limit);
+    document.getElementById("selDiff").value = settings.difficulty;
+
+    const rBox = document.getElementById("resumeBox");
+    if (state && state.phase !== "MATCH_OVER") {
+      rBox.classList.add("show");
+      document.getElementById("resumeInfo").textContent =
+        `${state.players[0].name} • Deal #${state.dealNo} • Limit ${state.limit} • ${state.players.filter(p => !p.eliminated).length} players active`;
+    } else {
+      rBox.classList.remove("show");
+    }
+  }
+
+  function renderGame() {
+    if (!state) { showSetup(); return; }
+    document.getElementById("screenSetup").classList.remove("active");
+    document.getElementById("screenGame").classList.add("active");
+
+    const h = state.players[0];
+    document.getElementById("chipDeal").textContent = `Deal #${state.dealNo}`;
+    document.getElementById("chipLimit").textContent = `Limit: ${state.limit}`;
+    document.getElementById("chipMyPts").textContent = `${h.name}: ${h.total} pts`;
+    document.getElementById("closedCount").textContent = state.closed.length;
+    document.getElementById("openCount").textContent = state.open.length;
+
+    // Opponents
+    const oppRow = document.getElementById("opponentsRow");
+    oppRow.innerHTML = "";
+    state.players.slice(1).forEach(p => {
+      const el = document.createElement("div");
+      el.className = "seat" + (state.turn === p.id && state.phase !== "DEAL_OVER" ? " turn" : "") + (p.eliminated || p.dropped ? " out" : "");
+      el.innerHTML = `<div class="avatar">${p.name[0]}</div>
+        <div class="seat-info">
+          <span class="seat-name">${p.name}</span>
+          <span class="seat-score">${p.total} / ${state.limit}${p.eliminated ? " OUT" : p.dropped ? " DROP" : ""}</span>
+        </div>`;
+      oppRow.appendChild(el);
+    });
+
+    // Wild & Open
+    const ws = document.getElementById("wildSlot");
+    ws.innerHTML = "";
+    if (state.wildCard) ws.appendChild(makeCardEl(state.wildCard, null));
+
+    const os = document.getElementById("openSlot");
+    os.innerHTML = "";
+    if (state.open.length) {
+      os.appendChild(makeCardEl(state.open[state.open.length - 1], state.wildRank, {
+        onClick: () => { if (state.turn === 0 && state.phase === "DRAW") drawCard(0, true); }
+      }));
+    } else {
+      const e = document.createElement("div");
+      e.className = "card empty";
+      e.textContent = "Empty";
+      os.appendChild(e);
+    }
+
+    // Trays
+    const ev = evaluateHand(h.groups, state.wildRank);
+    const tc = document.getElementById("traysContainer");
+    tc.innerHTML = "";
+    h.groups.forEach((group, gIdx) => {
+      const gr = ev.gRes[gIdx] || { type: "invalid", label: "Group" };
+      const tray = document.createElement("div");
+      tray.className = "tray";
+
+      const cardsDiv = document.createElement("div");
+      cardsDiv.className = "tray-cards";
+      group.forEach(c => {
+        cardsDiv.appendChild(makeCardEl(c, state.wildRank, {
+          onClick: () => {
+            if (selectedIds.has(c.id)) selectedIds.delete(c.id);
+            else selectedIds.add(c.id);
+            renderGame();
+          }
+        }));
+      });
+      tray.appendChild(cardsDiv);
+
+      const bar = document.createElement("div");
+      bar.className = `tray-bar ${gr.type}`;
+      bar.textContent = selectedIds.size > 0 ? `${gr.label} (Move here)` : gr.label;
+      bar.onclick = () => {
+        if (selectedIds.size > 0) moveSelected(gIdx);
+      };
+      tray.appendChild(bar);
+      tc.appendChild(tray);
+    });
+
+    const myTurn = state.turn === 0;
+    document.getElementById("btnGroup").disabled = selectedIds.size === 0;
+    document.getElementById("btnUndo").disabled = undoStack.length === 0;
+    document.getElementById("btnDiscard").disabled = !(myTurn && state.phase === "DISCARD" && selectedIds.size === 1);
+    document.getElementById("btnDeclare").disabled = !(myTurn && state.phase === "DISCARD" && selectedIds.size === 1);
+    document.getElementById("btnDrop").disabled = !(myTurn && state.phase === "DRAW");
+  }
+
+  function moveSelected(targetIdx) {
+    const h = state.players[0];
+    undoStack.push({ groups: clone(h.groups), open: clone(state.open), phase: state.phase });
+    const moving = [];
+    h.groups = h.groups.map(g => g.filter(c => {
+      if (selectedIds.has(c.id)) { moving.push(c); return false; }
+      return true;
+    }));
+    if (targetIdx === -1) h.groups.push(moving);
+    else if (h.groups[targetIdx]) h.groups[targetIdx].push(...moving);
+    h.groups = h.groups.filter(g => g.length > 0);
+    h.hand = h.groups.flat();
+    selectedIds.clear();
+    saveAll();
+    renderGame();
+  }
+
+  function openHistory() {
+    const b = document.getElementById("histBody");
+    let html = "";
+    if (state && state.dealsLog.length) {
+      html += `<h3 style="margin:0 0 6px; color:#f5b942; font-size:1em;">Current Match (Deal #${state.dealNo})</h3>`;
+      html += `<table><thead><tr><th>Deal</th><th>Winner</th><th>Wild</th><th>Commentary</th></tr></thead><tbody>`;
+      state.dealsLog.slice().reverse().forEach(d => {
+        html += `<tr><td>#${d.dealNo}</td><td>${d.winner}</td><td>${d.wildRank}</td><td>${d.commentary || ""}</td></tr>`;
+      });
+      html += `</tbody></table><br>`;
+    }
+    if (!history.length) {
+      html += `<p style="color:#bed4c9; margin:0;">No completed matches saved yet.</p>`;
+    } else {
+      html += `<h3 style="margin:0 0 6px; color:#f5b942; font-size:1em;">Completed Matches</h3>`;
+      html += `<table><thead><tr><th>Date</th><th>Deals</th><th>Champion</th><th>Match Note</th></tr></thead><tbody>`;
+      history.forEach(m => {
+        html += `<tr><td>${m.date}</td><td>${m.deals}</td><td><strong>${m.winner}</strong></td><td>${m.commentary || ""}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+    }
+    b.innerHTML = html;
+    document.getElementById("modalHistory").classList.add("open");
+  }
+
+  function exportBackup() {
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), settings, history, state }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "family_rummy_252_backup.json";
+    a.click();
+    toast("Backup exported!");
+  }
+
+  function applySenior() {
+    document.body.classList.toggle("senior-mode", !!settings.seniorMode);
+    document.getElementById("btnSeniorHome").textContent = `Big Font: ${settings.seniorMode ? "ON" : "OFF"}`;
+    document.getElementById("btnSeniorGame").textContent = `Big Font: ${settings.seniorMode ? "ON" : "OFF"}`;
+  }
+
+  /* ========= EVENTS ========= */
+  document.getElementById("btnStart").onclick = () => {
+    settings.playerName = document.getElementById("inpName").value.trim() || "Player 1";
+    settings.numPlayers = parseInt(document.getElementById("selCount").value, 10) || 4;
+    settings.limit = parseInt(document.getElementById("selLimit").value, 10) || 252;
+    settings.difficulty = document.getElementById("selDiff").value;
+    state = createMatch(settings);
+    saveAll();
+    renderGame();
+    if (state.turn !== 0) aiTimer = setTimeout(() => runAi(state.turn), 650);
+  };
+  document.getElementById("btnResume").onclick = renderGame;
+  document.getElementById("btnHideResume").onclick = () => document.getElementById("resumeBox").classList.remove("show");
+  document.getElementById("btnHome").onclick = showSetup;
+  document.getElementById("closedSlot").onclick = () => { if (state && state.turn === 0 && state.phase === "DRAW") drawCard(0, false); };
+  document.getElementById("finishSlot").onclick = humanDeclare;
+  document.getElementById("btnDiscard").onclick = () => { if (selectedIds.size === 1) discardCard(0, Array.from(selectedIds)[0]); };
+  document.getElementById("btnDeclare").onclick = humanDeclare;
+  document.getElementById("btnDrop").onclick = humanDrop;
+  document.getElementById("btnGroup").onclick = () => { if (selectedIds.size > 0) moveSelected(-1); };
+  document.getElementById("btnSort").onclick = () => {
+    const h = state.players[0];
+    undoStack.push({ groups: clone(h.groups), open: clone(state.open), phase: state.phase });
+    h.groups = autoSortGroups(h.hand, state.wildRank);
+    h.hand = h.groups.flat();
+    selectedIds.clear();
+    saveAll();
+    renderGame();
+  };
+  document.getElementById("btnUndo").onclick = () => {
+    if (!undoStack.length) return;
+    const s = undoStack.pop();
+    state.players[0].groups = s.groups;
+    state.players[0].hand = s.groups.flat();
+    state.open = s.open;
+    state.phase = s.phase;
+    state.turn = 0;
+    selectedIds.clear();
+    saveAll();
+    renderGame();
+  };
+  document.getElementById("btnResNext").onclick = () => {
+    document.getElementById("modalResult").classList.remove("open");
+    if (state.phase === "MATCH_OVER") showSetup();
+    else {
+      dealNewRound(state);
+      renderGame();
+      if (state.turn !== 0) aiTimer = setTimeout(() => runAi(state.turn), 650);
+    }
+  };
+  document.getElementById("btnResHistory").onclick = openHistory;
+  document.getElementById("btnHistoryHome").onclick = openHistory;
+  document.getElementById("btnHistoryGame").onclick = openHistory;
+  document.getElementById("btnCloseHist").onclick = () => document.getElementById("modalHistory").classList.remove("open");
+  document.getElementById("btnExportHome").onclick = exportBackup;
+  document.getElementById("btnExportModal").onclick = exportBackup;
+  document.getElementById("btnClearHist").onclick = () => {
+    if (!confirm("Reset completed match history?")) return;
+    history = [];
+    persistSet("history", history);
+    openHistory();
+  };
+  const toggleSenior = () => { settings.seniorMode = !settings.seniorMode; persistSet("settings", settings); applySenior(); };
+  document.getElementById("btnSeniorHome").onclick = toggleSenior;
+  document.getElementById("btnSeniorGame").onclick = toggleSenior;
+
+  // Save on WhatsApp / app switch
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveAll(); });
+
+  // Boot with IndexedDB + localStorage hydration
+  (async function boot() {
+    settings = { ...DEFAULT_SETTINGS, ...(await persistGet("settings", DEFAULT_SETTINGS)) };
+    history = await persistGet("history", []);
+    state = await persistGet("state", null);
+    applySenior();
+    showSetup();
+  })();
+})();
+</script>
+</body>
+</html>
